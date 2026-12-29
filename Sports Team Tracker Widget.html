@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sports Team Tracker Widget</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tailwind Config -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        accent: 'var(--team-accent)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --team-accent: #00205B;
+            --team-accent-soft: rgba(0, 32, 91, 0.18);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background 0.4s ease, color 0.3s ease;
+        }
+
+        /* Subtle Wallpaper Backdrops */
+        .wallpaper-dark {
+            background-color: #0b0f19;
+            background-image:
+                radial-gradient(at 15% 15%, var(--team-accent-soft) 0px, transparent 50%),
+                radial-gradient(at 85% 85%, rgba(59, 130, 246, 0.12) 0px, transparent 50%),
+                radial-gradient(at 50% 50%, rgba(15, 23, 42, 0.8) 0px, transparent 100%);
+        }
+
+        .wallpaper-light {
+            background-color: #eef2f6;
+            background-image:
+                radial-gradient(at 10% 10%, var(--team-accent-soft) 0px, transparent 45%),
+                radial-gradient(at 90% 80%, rgba(148, 163, 184, 0.25) 0px, transparent 50%);
+        }
+
+        /* Glassmorphic Widget Surface */
+        .widget-glass {
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .dark .widget-glass {
+            background: rgba(17, 24, 39, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+
+        .light .widget-glass {
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 20px 40px -12px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        }
+
+        /* Custom Accent Utilities */
+        .bg-team-accent {
+            background-color: var(--team-accent);
+        }
+        .text-team-accent {
+            color: var(--team-accent);
+        }
+        .border-team-accent {
+            border-color: var(--team-accent);
+        }
+
+        /* Pulsing Live Dot */
+        @keyframes livePulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.45; transform: scale(1.25); }
+        }
+        .animate-live-dot {
+            animation: livePulse 1.4s ease-in-out infinite;
+        }
+
+        /* Spin animation for refresh */
+        @keyframes spinOnce {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .animate-spin-once {
+            animation: spinOnce 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Hide scrollbars cleanly */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen w-full flex flex-col items-center justify-center p-4 sm:p-6 wallpaper-dark text-slate-900 dark:text-slate-100 select-none overflow-x-hidden">
+
+    <!-- Top Quick Controls Bar (Outside Widget) -->
+    <header class="w-full max-w-md flex items-center justify-between mb-4 px-1">
+        <!-- View Mode Toggle -->
+        <div class="inline-flex items-center p-1 rounded-2xl bg-white/60 dark:bg-slate-800/70 backdrop-blur-md border border-slate-200/70 dark:border-white/10 shadow-sm">
+            <button id="btnCompact" onclick="setViewMode('compact')" class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all duration-200">
+                Compact
+            </button>
+            <button id="btnExpanded" onclick="setViewMode('expanded')" class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all duration-200">
+                Expanded
+            </button>
+        </div>
+
+        <!-- Theme & Demo Live Toggles -->
+        <div class="flex items-center gap-2">
+            <!-- Simulate Live Toggle -->
+            <button id="btnLiveSim" onclick="toggleLiveSimulation()" title="Toggle Live Game Simulation" class="px-3 py-1.5 rounded-2xl text-xs font-semibold flex items-center gap-1.5 bg-white/60 dark:bg-slate-800/70 backdrop-blur-md border border-slate-200/70 dark:border-white/10 shadow-sm hover:scale-105 active:scale-95 transition-all">
+                <span id="liveSimDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                <span>Demo Live</span>
+            </button>
+
+            <!-- Theme Toggle -->
+            <button id="btnTheme" onclick="toggleTheme()" aria-label="Toggle Dark/Light Mode" class="p-2 rounded-2xl bg-white/60 dark:bg-slate-800/70 backdrop-blur-md border border-slate-200/70 dark:border-white/10 shadow-sm hover:scale-105 active:scale-95 transition-all">
+                <!-- Sun Icon (shown in dark mode) -->
+                <svg id="iconSun" class="w-4 h-4 text-amber-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                </svg>
+                <!-- Moon Icon (shown in light mode) -->
+                <svg id="iconMoon" class="w-4 h-4 text-slate-600 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Widget Card -->
+    <main id="widgetCard" class="w-full max-w-md rounded-[2rem] widget-glass p-5 sm:p-6 relative overflow-hidden">
+        <!-- Subtle Accent Top Glow Strip -->
+        <div class="absolute top-0 left-0 right-0 h-1.5 bg-team-accent opacity-90"></div>
+
+        <!-- Widget Header -->
+        <div class="flex items-start justify-between gap-3 mb-5">
+            <div class="flex items-center gap-3.5 min-w-0">
+                <!-- Team Badge -->
+                <div id="teamBadge" class="w-14 h-14 rounded-2xl bg-team-accent flex items-center justify-center text-white font-extrabold text-lg tracking-tight shadow-lg shrink-0 ring-2 ring-white/20 transition-colors duration-300">
+                    TOR
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 mb-0.5">
+                        <span id="teamLeague" class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-300">
+                            NHL
+                        </span>
+                        <span id="liveBadge" class="hidden items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500 dark:text-rose-400 border border-rose-500/30">
+                            <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-live-dot"></span>
+                            LIVE
+                        </span>
+                    </div>
+                    <h1 id="teamName" class="text-lg sm:text-xl font-extrabold truncate leading-tight">
+                        Toronto Maple Leafs
+                    </h1>
+                    <p id="teamRecord" class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                        24-11-3 • 2nd in Atlantic
+                    </p>
+                </div>
+            </div>
+
+            <!-- Action Buttons (Refresh & Settings) -->
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btnRefresh" onclick="refreshWidget()" title="Refresh Scores" class="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-all active:scale-90">
+                    <svg id="iconRefresh" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                </button>
+                <button onclick="openSettings()" title="Customize Team & Settings" class="p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white transition-all active:scale-90">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Scoreboard Panel (Last Result or Live Game) -->
+        <section class="rounded-2xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 p-4 mb-4">
+            <div class="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
+                <span id="scoreStatusLabel">Final • Last Game</span>
+                <span id="scoreVenueLabel">Scotiabank Arena</span>
+            </div>
+
+            <div class="flex items-center justify-between">
+                <!-- My Team -->
+                <div class="flex flex-col items-start w-[36%]">
+                    <span id="scoreHomeAbbr" class="text-sm font-bold text-slate-600 dark:text-slate-300">TOR</span>
+                    <span id="scoreHomeVal" class="text-3xl sm:text-4xl font-extrabold tracking-tight tabular-nums leading-none mt-1">4</span>
+                </div>
+
+                <!-- Center Divider / Clock -->
+                <div class="flex flex-col items-center justify-center w-[28%]">
+                    <span id="scoreCenterText" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-slate-300">
+                        WIN
+                    </span>
+                    <span id="scorePeriodText" class="text-[10px] font-medium text-slate-400 dark:text-slate-500 mt-1 hidden">
+                        3rd • 04:12
+                    </span>
+                </div>
+
+                <!-- Opponent -->
+                <div class="flex flex-col items-end w-[36%]">
+                    <span id="scoreAwayAbbr" class="text-sm font-bold text-slate-600 dark:text-slate-300">MTL</span>
+                    <span id="scoreAwayVal" class="text-3xl sm:text-4xl font-extrabold tracking-tight tabular-nums leading-none mt-1">2</span>
+                </div>
+            </div>
+
+            <!-- Live Demo Goal / Point Trigger (Visible only when Demo Live is ON) -->
+            <div id="liveDemoControls" class="hidden mt-3 pt-3 border-t border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">Simulate live play:</span>
+                <div class="flex gap-1.5">
+                    <button onclick="simulateScore('home')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-team-accent text-white hover:opacity-90 active:scale-95 transition">
+                        +1 <span id="simHomeBtn">TOR</span>
+                    </button>
+                    <button onclick="simulateScore('away')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-300 dark:bg-white/15 text-slate-800 dark:text-white hover:opacity-90 active:scale-95 transition">
+                        +1 <span id="simAwayBtn">OPP</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Next Game Countdown Bar -->
+        <section class="rounded-2xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 p-3.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-0.5">
+                    Next Matchup
+                </div>
+                <div id="nextOpponent" class="text-sm font-bold truncate">
+                    vs Boston Bruins
+                </div>
+                <div id="nextGameTimeLabel" class="text-[11px] text-slate-500 dark:text-slate-400">
+                    Tomorrow • 7:00 PM EST
+                </div>
+            </div>
+            <!-- Countdown Box -->
+            <div class="text-right shrink-0 bg-white/70 dark:bg-black/25 px-3 py-2 rounded-xl border border-slate-200/60 dark:border-white/10">
+                <div class="text-[9px] font-bold uppercase tracking-wider text-slate-400 mb-0.5">Starts In</div>
+                <div id="countdownTimer" class="text-xs sm:text-sm font-extrabold tabular-nums tracking-tight">
+                    01d 02h 14m
+                </div>
+            </div>
+        </section>
+
+        <!-- EXPANDED DASHBOARD SECTION -->
+        <div id="expandedSection" class="hidden mt-4 space-y-4">
+            <!-- Recent 5-Game Form -->
+            <div class="rounded-2xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 p-3.5">
+                <div class="flex items-center justify-between mb-2.5">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Last 5 Games</span>
+                    <span id="formStreak" class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">W3 Streak</span>
+                </div>
+                <div id="formBadges" class="grid grid-cols-5 gap-2">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+
+            <!-- Mini Team Stats / Standings -->
+            <div class="grid grid-cols-3 gap-2.5">
+                <div class="rounded-2xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 p-3 text-center">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Rank</div>
+                    <div id="statRank" class="text-lg font-extrabold mt-0.5">#2</div>
+                </div>
+                <div class="rounded-2xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 p-3 text-center">
+                    <div id="statMetricLabel" class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Points</div>
+                    <div id="statMetricVal" class="text-lg font-extrabold mt-0.5">51</div>
+                </div>
+                <div class="rounded-2xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 p-3 text-center">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Home</div>
+                    <div id="statHomeRec" class="text-lg font-extrabold mt-0.5">14-5</div>
+                </div>
+            </div>
+
+            <!-- Upcoming Schedule -->
+            <div class="rounded-2xl bg-slate-100/80 dark:bg-white/5 border border-slate-200/70 dark:border-white/10 p-3.5">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">
+                    Upcoming Schedule
+                </div>
+                <div id="upcomingList" class="space-y-2">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Widget Footer Timestamp -->
+        <footer class="mt-4 pt-3 border-t border-slate-200/60 dark:border-white/10 flex items-center justify-between text-[10px] text-slate-400 dark:text-slate-500">
+            <span id="lastUpdated">Updated just now</span>
+            <span>Sample data • API-ready</span>
+        </footer>
+    </main>
+
+    <!-- Settings & Team Switcher Drawer Modal -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-sm transition-opacity">
+        <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-t-[2rem] sm:rounded-[2rem] border border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
+            <!-- Modal Header -->
+            <div class="px-5 py-4 border-b border-slate-200 dark:border-white/10 flex items-center justify-between shrink-0">
+                <div>
+                    <h2 class="text-base font-extrabold">Widget Settings</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Switch teams or add your own custom team</p>
+                </div>
+                <button onclick="closeSettings()" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Modal Body (Scrollable) -->
+            <div class="p-5 overflow-y-auto no-scrollbar space-y-5">
+                <!-- Saved Teams List -->
+                <div>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5">
+                        Select Team
+                    </h3>
+                    <div id="teamSelectorList" class="space-y-2">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+
+                <!-- Add Custom Team Form -->
+                <div class="pt-4 border-t border-slate-200 dark:border-white/10">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
+                        Add Custom Team
+                    </h3>
+                    <form id="customTeamForm" onsubmit="handleAddCustomTeam(event)" class="space-y-3">
+                        <div class="grid grid-cols-3 gap-2.5">
+                            <div class="col-span-2">
+                                <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Team Name</label>
+                                <input id="customName" type="text" required placeholder="e.g. Edmonton Oilers" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Abbr.</label>
+                                <input id="customAbbr" type="text" required maxlength="4" placeholder="EDM" class="w-full px-3 py-2 rounded-xl text-sm uppercase bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">League</label>
+                                <input id="customLeague" type="text" required placeholder="NHL" class="w-full px-3 py-2 rounded-xl text-sm uppercase bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Accent Color</label>
+                                <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10">
+                                    <input id="customColor" type="color" value="#FF4C00" class="w-7 h-6 rounded cursor-pointer bg-transparent border-0">
+                                    <span id="customColorHex" class="text-xs font-mono text-slate-500 dark:text-slate-300">#FF4C00</span>
+                                </div>
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-slate-900 dark:bg-white dark:text-slate-900 hover:opacity-90 active:scale-[0.98] transition">
+                            + Save & Switch to Team
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Sample Data Disclaimer -->
+                <div class="rounded-xl bg-amber-500/10 border border-amber-500/20 p-3 text-[11px] text-amber-700 dark:text-amber-300 leading-relaxed">
+                    <strong>Note:</strong> Sample schedule &amp; score data is displayed for demonstration purposes. Connect a live sports API (such as ESPN, API-Sports, or BallDontLie) for real-time feeds.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           DEFAULT PRESET TEAMS DATA
+           ========================================================= */
+        const PRESET_TEAMS = [
+            {
+                id: 'leafs',
+                name: 'Toronto Maple Leafs',
+                abbr: 'TOR',
+                league: 'NHL',
+                color: '#00205B',
+                record: '24-11-3 • 2nd in Atlantic',
+                lastGame: { opp: 'MTL', myScore: 4, oppScore: 2, result: 'WIN', venue: 'Scotiabank Arena' },
+                liveDemo: { opp: 'BOS', myScore: 2, oppScore: 2, period: '3rd • 04:12' },
+                nextGame: { opponent: 'vs Boston Bruins', dateLabel: 'Tomorrow • 7:00 PM EST', offsetHours: 26 },
+                form: ['W', 'W', 'W', 'L', 'W'],
+                streak: 'W3 Streak',
+                stats: { rank: '#2', metricLabel: 'Points', metricVal: '51', home: '14-5' },
+                schedule: [
+                    { date: 'Fri, Jan 1', opp: '@ Ottawa Senators', time: '7:00 PM' },
+                    { date: 'Sun, Jan 3', opp: 'vs NY Rangers', time: '7:30 PM' },
+                    { date: 'Tue, Jan 5', opp: '@ Detroit Red Wings', time: '7:00 PM' }
+                ]
+            },
+            {
+                id: 'raptors',
+                name: 'Toronto Raptors',
+                abbr: 'TOR',
+                league: 'NBA',
+                color: '#CE1141',
+                record: '18-16 • 7th in East',
+                lastGame: { opp: 'MIA', myScore: 114, oppScore: 108, result: 'WIN', venue: 'Scotiabank Arena' },
+                liveDemo: { opp: 'NYK', myScore: 89, oppScore: 86, period: '4th • 06:45' },
+                nextGame: { opponent: '@ New York Knicks', dateLabel: 'Thu • 7:30 PM EST', offsetHours: 51 },
+                form: ['W', 'L', 'W', 'W', 'L'],
+                streak: 'W1 Streak',
+                stats: { rank: '#7', metricLabel: 'PPG', metricVal: '113.4', home: '11-6' },
+                schedule: [
+                    { date: 'Sat, Jan 2', opp: 'vs Milwaukee Bucks', time: '7:30 PM' },
+                    { date: 'Mon, Jan 4', opp: '@ Chicago Bulls', time: '8:00 PM' },
+                    { date: 'Wed, Jan 6', opp: 'vs Cleveland Cavs', time: '7:00 PM' }
+                ]
+            },
+            {
+                id: 'jays',
+                name: 'Toronto Blue Jays',
+                abbr: 'TOR',
+                league: 'MLB',
+                color: '#134A8E',
+                record: '89-73 • 2nd in AL East',
+                lastGame: { opp: 'NYY', myScore: 5, oppScore: 3, result: 'WIN', venue: 'Rogers Centre' },
+                liveDemo: { opp: 'BAL', myScore: 3, oppScore: 1, period: 'Bot 7th • 1 Out' },
+                nextGame: { opponent: 'vs Baltimore Orioles', dateLabel: 'Fri • 7:07 PM EST', offsetHours: 74 },
+                form: ['W', 'W', 'L', 'W', 'W'],
+                streak: 'W2 Streak',
+                stats: { rank: '#2', metricLabel: 'OPS', metricVal: '.768', home: '49-32' },
+                schedule: [
+                    { date: 'Sat', opp: 'vs Baltimore Orioles', time: '3:07 PM' },
+                    { date: 'Sun', opp: 'vs Baltimore Orioles', time: '1:37 PM' },
+                    { date: 'Tue', opp: '@ Boston Red Sox', time: '7:10 PM' }
+                ]
+            },
+            {
+                id: 'arsenal',
+                name: 'Arsenal FC',
+                abbr: 'ARS',
+                league: 'EPL',
+                color: '#EF0107',
+                record: '13-4-2 • 1st in Premier League',
+                lastGame: { opp: 'CHE', myScore: 3, oppScore: 1, result: 'WIN', venue: 'Emirates Stadium' },
+                liveDemo: { opp: 'MCI', myScore: 1, oppScore: 1, period: "72'" },
+                nextGame: { opponent: '@ Manchester City', dateLabel: 'Sat • 12:30 PM EST', offsetHours: 92 },
+                form: ['W', 'W', 'D', 'W', 'W'],
+                streak: 'Unbeaten 7',
+                stats: { rank: '#1', metricLabel: 'Points', metricVal: '43', home: '8-1-0' },
+                schedule: [
+                    { date: 'Wed, Jan 6', opp: 'vs Liverpool', time: '3:00 PM' },
+                    { date: 'Sat, Jan 9', opp: '@ Tottenham', time: '10:00 AM' },
+                    { date: 'Sun, Jan 17', opp: 'vs Aston Villa', time: '11:30 AM' }
+                ]
+            },
+            {
+                id: 'chiefs',
+                name: 'Kansas City Chiefs',
+                abbr: 'KC',
+                league: 'NFL',
+                color: '#E31837',
+                record: '13-3 • 1st in AFC West',
+                lastGame: { opp: 'BUF', myScore: 27, oppScore: 24, result: 'WIN', venue: 'Arrowhead Stadium' },
+                liveDemo: { opp: 'DEN', myScore: 20, oppScore: 17, period: 'Q4 • 02:18' },
+                nextGame: { opponent: '@ Denver Broncos', dateLabel: 'Sun • 4:25 PM EST', offsetHours: 119 },
+                form: ['W', 'W', 'W', 'W', 'L'],
+                streak: 'W4 Streak',
+                stats: { rank: '#1', metricLabel: 'Pts/G', metricVal: '28.2', home: '7-1' },
+                schedule: [
+                    { date: 'Week 18', opp: '@ Denver Broncos', time: '4:25 PM' },
+                    { date: 'Wild Card', opp: 'BYE Week', time: 'TBD' },
+                    { date: 'Divisional', opp: 'vs TBD Opponent', time: 'TBD' }
+                ]
+            }
+        ];
+
+        /* =========================================================
+           APP STATE & LOCAL STORAGE
+           ========================================================= */
+        const STORAGE_KEY_TEAMS = 'sports_widget_teams_v1';
+        const STORAGE_KEY_SELECTED = 'sports_widget_selected_v1';
+        const STORAGE_KEY_MODE = 'sports_widget_mode_v1';
+        const STORAGE_KEY_THEME = 'sports_widget_theme_v1';
+
+        let teams = [];
+        let selectedTeamId = 'leafs';
+        let viewMode = 'compact'; // 'compact' | 'expanded'
+        let isDarkMode = true;
+        let isLiveSim = false;
+        let liveScores = { home: 0, away: 0 };
+        let countdownInterval = null;
+        let nextGameTimestamp = Date.now() + 26 * 3600 * 1000;
+
+        function loadState() {
+            try {
+                const savedTeams = JSON.parse(localStorage.getItem(STORAGE_KEY_TEAMS));
+                teams = Array.isArray(savedTeams) && savedTeams.length > 0 ? savedTeams : [...PRESET_TEAMS];
+            } catch {
+                teams = [...PRESET_TEAMS];
+            }
+
+            selectedTeamId = localStorage.getItem(STORAGE_KEY_SELECTED) || teams[0].id;
+            if (!teams.some(t => t.id === selectedTeamId)) {
+                selectedTeamId = teams[0].id;
+            }
+
+            viewMode = localStorage.getItem(STORAGE_KEY_MODE) || 'compact';
+            const savedTheme = localStorage.getItem(STORAGE_KEY_THEME);
+            isDarkMode = savedTheme !== 'light';
+        }
+
+        function saveState() {
+            localStorage.setItem(STORAGE_KEY_TEAMS, JSON.stringify(teams));
+            localStorage.setItem(STORAGE_KEY_SELECTED, selectedTeamId);
+            localStorage.setItem(STORAGE_KEY_MODE, viewMode);
+            localStorage.setItem(STORAGE_KEY_THEME, isDarkMode ? 'dark' : 'light');
+        }
+
+        function getCurrentTeam() {
+            return teams.find(t => t.id === selectedTeamId) || teams[0];
+        }
+
+        /* =========================================================
+           THEME & VIEW MODE
+           ========================================================= */
+        function applyTheme() {
+            const html = document.documentElement;
+            const body = document.body;
+            const iconSun = document.getElementById('iconSun');
+            const iconMoon = document.getElementById('iconMoon');
+
+            if (isDarkMode) {
+                html.classList.add('dark');
+                html.classList.remove('light');
+                body.classList.add('wallpaper-dark');
+                body.classList.remove('wallpaper-light');
+                iconSun.classList.remove('hidden');
+                iconMoon.classList.add('hidden');
+            } else {
+                html.classList.remove('dark');
+                html.classList.add('light');
+                body.classList.remove('wallpaper-dark');
+                body.classList.add('wallpaper-light');
+                iconSun.classList.add('hidden');
+                iconMoon.classList.remove('hidden');
+            }
+        }
+
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            applyTheme();
+            saveState();
+        }
+
+        function setViewMode(mode) {
+            viewMode = mode;
+            const expandedSection = document.getElementById('expandedSection');
+            const btnCompact = document.getElementById('btnCompact');
+            const btnExpanded = document.getElementById('btnExpanded');
+
+            if (mode === 'expanded') {
+                expandedSection.classList.remove('hidden');
+                btnExpanded.classList.add('bg-team-accent', 'text-white', 'shadow-sm');
+                btnExpanded.classList.remove('text-slate-600', 'dark:text-slate-300');
+                btnCompact.classList.remove('bg-team-accent', 'text-white', 'shadow-sm');
+                btnCompact.classList.add('text-slate-600', 'dark:text-slate-300');
+            } else {
+                expandedSection.classList.add('hidden');
+                btnCompact.classList.add('bg-team-accent', 'text-white', 'shadow-sm');
+                btnCompact.classList.remove('text-slate-600', 'dark:text-slate-300');
+                btnExpanded.classList.remove('bg-team-accent', 'text-white', 'shadow-sm');
+                btnExpanded.classList.add('text-slate-600', 'dark:text-slate-300');
+            }
+            saveState();
+        }
+
+        /* =========================================================
+           COLOR HELPERS
+           ========================================================= */
+        function hexToRgba(hex, alpha = 0.22) {
+            const clean = hex.replace('#', '');
+            if (clean.length !== 6) return `rgba(59, 130, 246, ${alpha})`;
+            const r = parseInt(clean.substring(0, 2), 16);
+            const g = parseInt(clean.substring(2, 4), 16);
+            const b = parseInt(clean.substring(4, 6), 16);
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+
+        /* =========================================================
+           RENDER WIDGET
+           ========================================================= */
+        function renderWidget() {
+            const team = getCurrentTeam();
+
+            // Dynamic Accent CSS Vars
+            document.documentElement.style.setProperty('--team-accent', team.color);
+            document.documentElement.style.setProperty('--team-accent-soft', hexToRgba(team.color, isDarkMode ? 0.28 : 0.20));
+
+            // Header Info
+            document.getElementById('teamBadge').textContent = team.abbr;
+            document.getElementById('teamLeague').textContent = team.league;
+            document.getElementById('teamName').textContent = team.name;
+            document.getElementById('teamRecord').textContent = team.record;
+
+            // Live vs Final Scoreboard
+            const liveBadge = document.getElementById('liveBadge');
+            const liveDemoControls = document.getElementById('liveDemoControls');
+            const scorePeriodText = document.getElementById('scorePeriodText');
+            const scoreCenterText = document.getElementById('scoreCenterText');
+            const scoreStatusLabel = document.getElementById('scoreStatusLabel');
+            const scoreVenueLabel = document.getElementById('scoreVenueLabel');
+            const liveSimDot = document.getElementById('liveSimDot');
+
+            if (isLiveSim) {
+                liveBadge.classList.remove('hidden');
+                liveBadge.classList.add('inline-flex');
+                liveDemoControls.classList.remove('hidden');
+                scorePeriodText.classList.remove('hidden');
+                liveSimDot.classList.remove('bg-slate-400');
+                liveSimDot.classList.add('bg-rose-500', 'animate-live-dot');
+
+                scoreStatusLabel.textContent = 'Live • In Progress';
+                scoreVenueLabel.textContent = team.lastGame.venue || 'Home Arena';
+                document.getElementById('scoreHomeAbbr').textContent = team.abbr;
+                document.getElementById('scoreAwayAbbr').textContent = team.liveDemo.opp;
+                document.getElementById('scoreHomeVal').textContent = liveScores.home;
+                document.getElementById('scoreAwayVal').textContent = liveScores.away;
+                document.getElementById('simHomeBtn').textContent = team.abbr;
+                document.getElementById('simAwayBtn').textContent = team.liveDemo.opp;
+
+                scoreCenterText.textContent = 'VS';
+                scoreCenterText.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-500 dark:text-rose-400';
+                scorePeriodText.textContent = team.liveDemo.period;
+            } else {
+                liveBadge.classList.add('hidden');
+                liveBadge.classList.remove('inline-flex');
+                liveDemoControls.classList.add('hidden');
+                scorePeriodText.classList.add('hidden');
+                liveSimDot.classList.add('bg-slate-400');
+                liveSimDot.classList.remove('bg-rose-500', 'animate-live-dot');
+
+                scoreStatusLabel.textContent = 'Final • Last Game';
+                scoreVenueLabel.textContent = team.lastGame.venue || 'Home Arena';
+                document.getElementById('scoreHomeAbbr').textContent = team.abbr;
+                document.getElementById('scoreAwayAbbr').textContent = team.lastGame.opp;
+                document.getElementById('scoreHomeVal').textContent = team.lastGame.myScore;
+                document.getElementById('scoreAwayVal').textContent = team.lastGame.oppScore;
+
+                const res = team.lastGame.result;
+                scoreCenterText.textContent = res;
+                if (res === 'WIN') {
+                    scoreCenterText.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+                } else if (res === 'LOSS') {
+                    scoreCenterText.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400';
+                } else {
+                    scoreCenterText.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-200/80 dark:bg-white/10 text-slate-600 dark:text-slate-300';
+                }
+            }
+
+            // Next Game Info
+            document.getElementById('nextOpponent').textContent = team.nextGame.opponent;
+            document.getElementById('nextGameTimeLabel').textContent = team.nextGame.dateLabel;
+            nextGameTimestamp = Date.now() + (team.nextGame.offsetHours || 24) * 3600 * 1000;
+            updateCountdown();
+
+            // Expanded: Form Badges
+            document.getElementById('formStreak').textContent = team.streak || '—';
+            const formContainer = document.getElementById('formBadges');
+            formContainer.innerHTML = '';
+            (team.form || ['W', 'W', 'L', 'W', 'D']).forEach(outcome => {
+                const badge = document.createElement('div');
+                let colors = 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300';
+                if (outcome === 'W') colors = 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25';
+                if (outcome === 'L') colors = 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25';
+                if (outcome === 'D') colors = 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25';
+                badge.className = `py-1.5 rounded-xl text-center text-xs font-extrabold ${colors}`;
+                badge.textContent = outcome;
+                formContainer.appendChild(badge);
+            });
+
+            // Expanded: Mini Stats
+            document.getElementById('statRank').textContent = team.stats.rank;
+            document.getElementById('statMetricLabel').textContent = team.stats.metricLabel;
+            document.getElementById('statMetricVal').textContent = team.stats.metricVal;
+            document.getElementById('statHomeRec').textContent = team.stats.home;
+
+            // Expanded: Schedule
+            const scheduleContainer = document.getElementById('upcomingList');
+            scheduleContainer.innerHTML = '';
+            (team.schedule || []).forEach(item => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between text-xs py-1.5 border-b last:border-b-0 border-slate-200/60 dark:border-white/5';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-slate-400 dark:text-slate-500 font-medium w-16 shrink-0">${item.date}</span>
+                        <span class="font-semibold truncate">${item.opp}</span>
+                    </div>
+                    <span class="text-slate-500 dark:text-slate-400 font-medium shrink-0 ml-2">${item.time}</span>
+                `;
+                scheduleContainer.appendChild(row);
+            });
+
+            // Refresh active button styling for Compact/Expanded
+            setViewMode(viewMode);
+        }
+
+        /* =========================================================
+           COUNTDOWN TIMER
+           ========================================================= */
+        function updateCountdown() {
+            const diff = Math.max(0, nextGameTimestamp - Date.now());
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+            const mins = Math.floor((diff / (1000 * 60)) % 60);
+            const secs = Math.floor((diff / 1000) % 60);
+
+            const pad = n => String(n).padStart(2, '0');
+            const label = days > 0
+                ? `${days}d ${pad(hours)}h ${pad(mins)}m`
+                : `${pad(hours)}h ${pad(mins)}m ${pad(secs)}s`;
+            document.getElementById('countdownTimer').textContent = label;
+        }
+
+        /* =========================================================
+           INTERACTIVE CONTROLS (REFRESH & LIVE SIMULATION)
+           ========================================================= */
+        function refreshWidget() {
+            const icon = document.getElementById('iconRefresh');
+            icon.classList.remove('animate-spin-once');
+            void icon.offsetWidth; // trigger reflow
+            icon.classList.add('animate-spin-once');
+
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            document.getElementById('lastUpdated').textContent = `Updated at ${timeStr}`;
+        }
+
+        function toggleLiveSimulation() {
+            const team = getCurrentTeam();
+            isLiveSim = !isLiveSim;
+            if (isLiveSim) {
+                liveScores = {
+                    home: team.liveDemo.myScore,
+                    away: team.liveDemo.oppScore
+                };
+            }
+            renderWidget();
+            refreshWidget();
+        }
+
+        function simulateScore(side) {
+            if (!isLiveSim) return;
+            liveScores[side] += 1;
+            const targetId = side === 'home' ? 'scoreHomeVal' : 'scoreAwayVal';
+            const el = document.getElementById(targetId);
+            el.textContent = liveScores[side];
+            el.classList.add('scale-125', 'text-team-accent');
+            setTimeout(() => {
+                el.classList.remove('scale-125', 'text-team-accent');
+            }, 220);
+            refreshWidget();
+        }
+
+        /* =========================================================
+           SETTINGS MODAL & TEAM MANAGEMENT
+           ========================================================= */
+        function openSettings() {
+            renderTeamSelector();
+            document.getElementById('settingsModal').classList.remove('hidden');
+            document.getElementById('settingsModal').classList.add('flex');
+        }
+
+        function closeSettings() {
+            document.getElementById('settingsModal').classList.add('hidden');
+            document.getElementById('settingsModal').classList.remove('flex');
+        }
+
+        function renderTeamSelector() {
+            const list = document.getElementById('teamSelectorList');
+            list.innerHTML = '';
+
+            teams.forEach(team => {
+                const isSelected = team.id === selectedTeamId;
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.onclick = () => selectTeam(team.id);
+                row.className = `w-full flex items-center justify-between p-3 rounded-2xl border transition-all text-left ${
+                    isSelected
+                        ? 'border-team-accent bg-slate-100 dark:bg-white/10 ring-1 ring-inset ring-white/20'
+                        : 'border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5'
+                }`;
+                row.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-9 h-9 rounded-xl flex items-center justify-center text-white text-xs font-extrabold shrink-0" style="background-color: ${team.color}">
+                            ${team.abbr}
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold truncate">${team.name}</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400">${team.league}</div>
+                        </div>
+                    </div>
+                    ${isSelected ? '<span class="text-xs font-bold text-emerald-500 shrink-0">Active</span>' : ''}
+                `;
+                list.appendChild(row);
+            });
+        }
+
+        function selectTeam(id) {
+            selectedTeamId = id;
+            isLiveSim = false;
+            saveState();
+            renderWidget();
+            renderTeamSelector();
+            closeSettings();
+        }
+
+        function handleAddCustomTeam(event) {
+            event.preventDefault();
+            const name = document.getElementById('customName').value.trim();
+            const abbr = document.getElementById('customAbbr').value.trim().toUpperCase();
+            const league = document.getElementById('customLeague').value.trim().toUpperCase();
+            const color = document.getElementById('customColor').value;
+
+            if (!name || !abbr || !league) return;
+
+            const newTeam = {
+                id: 'custom_' + Date.now(),
+                name,
+                abbr,
+                league,
+                color,
+                record: '0-0 • Custom Team',
+                lastGame: { opp: 'OPP', myScore: 3, oppScore: 1, result: 'WIN', venue: 'Home Stadium' },
+                liveDemo: { opp: 'RIV', myScore: 1, oppScore: 0, period: '2nd • 10:00' },
+                nextGame: { opponent: 'vs League Rival', dateLabel: 'Upcoming • 7:00 PM', offsetHours: 48 },
+                form: ['W', 'W', 'L', 'W', 'D'],
+                streak: 'W1 Streak',
+                stats: { rank: '#—', metricLabel: 'Rating', metricVal: '90', home: '—' },
+                schedule: [
+                    { date: 'Next', opp: 'vs League Rival', time: '7:00 PM' },
+                    { date: 'Following', opp: '@ Away Opponents', time: '8:00 PM' }
+                ]
+            };
+
+            teams.push(newTeam);
+            selectedTeamId = newTeam.id;
+            isLiveSim = false;
+            saveState();
+
+            document.getElementById('customTeamForm').reset();
+            document.getElementById('customColorHex').textContent = '#FF4C00';
+            renderWidget();
+            closeSettings();
+        }
+
+        // Sync color picker hex label
+        document.getElementById('customColor').addEventListener('input', (e) => {
+            document.getElementById('customColorHex').textContent = e.target.value.toUpperCase();
+        });
+
+        // Close modal on backdrop click
+        document.getElementById('settingsModal').addEventListener('click', (e) => {
+            if (e.target.id === 'settingsModal') closeSettings();
+        });
+
+        /* =========================================================
+           INITIALIZE
+           ========================================================= */
+        window.onload = function () {
+            loadState();
+            applyTheme();
+            renderWidget();
+            countdownInterval = setInterval(updateCountdown, 1000);
+        };
+    </script>
+</body>
+</html>
